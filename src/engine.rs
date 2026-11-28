@@ -438,7 +438,8 @@ impl Nu {
         }
     }
 
-    /// `nux find <word>`: commands whose name, description or search terms mention it.
+    /// `nux find <word>`: commands whose name, description or search terms mention it, also in
+    /// the modules a call loads only with `use`: those with the `use` they need.
     pub fn find(&mut self, term: &str) -> Reply {
         let source = format!(
             r#"let term = ({term} | str downcase)
@@ -448,11 +449,27 @@ help commands
 | str join "\n""#,
             term = nu_raw_string(term)
         );
-        match self.run_source("nux-find", &source).and_then(|d| d.into_value(Span::unknown()).map_err(|e| self.shell_failure(&e))) {
-            Ok(Value::String { val, .. }) if val.is_empty() => Reply::ok(format!("No command mentions \"{term}\".")),
-            Ok(Value::String { val, .. }) => Reply::ok(val),
-            Ok(other) => Reply::ok(other.to_expanded_string("\n", &self.engine.get_config())),
-            Err(failure) => Reply::failed(Outcome::Error, failure.text, failure.code),
+        let mut lines = match self.run_source("nux-find", &source).and_then(|d| d.into_value(Span::unknown()).map_err(|e| self.shell_failure(&e))) {
+            Ok(Value::String { val, .. }) => val.lines().map(str::to_string).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
+            Ok(other) => return Reply::ok(other.to_expanded_string("\n", &self.engine.get_config())),
+            Err(failure) => return Reply::failed(Outcome::Error, failure.text, failure.code),
+        };
+        for module in crate::prelude::optional_modules() {
+            let Ok(Value::String { val, .. }) = self
+                .run_source("nux-find", &format!("use nux/{module}\n{source}"))
+                .and_then(|d| d.into_value(Span::unknown()).map_err(|e| self.shell_failure(&e)))
+            else {
+                continue;
+            };
+            let prefix = format!("{module} ");
+            for line in val.lines().filter(|l| l.starts_with(&prefix) || l.starts_with(&format!("{module}  "))) {
+                lines.push(format!("{line}  [use nux/{module}]"));
+            }
+        }
+        if lines.is_empty() {
+            Reply::ok(format!("No command mentions \"{term}\"."))
+        } else {
+            Reply::ok(lines.join("\n"))
         }
     }
 }

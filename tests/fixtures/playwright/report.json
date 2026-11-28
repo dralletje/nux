@@ -1,0 +1,381 @@
+{
+  "config": {
+    "argv": [
+      "/home/coder/.local/opt/node26/bin/node",
+      "/work/sample/node_modules/.bin/playwright",
+      "test",
+      "--reporter=json"
+    ],
+    "configFile": "/work/sample/playwright.config.ts",
+    "rootDir": "/work/sample/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/work/sample/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/work/sample/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/work/sample/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "/work/sample/e2e",
+        "snapshotDir": "/work/sample/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {},
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 2,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "shop.spec.ts",
+      "file": "shop.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "loads",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-28T15:35:59.251Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "f3cfbb30272ae2b01352-96599d2e1fe7e55c9299",
+          "file": "shop.spec.ts",
+          "line": 3,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "checkout",
+          "file": "shop.spec.ts",
+          "line": 7,
+          "column": 6,
+          "specs": [
+            {
+              "title": "pays",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 5,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7mrefuse\u001b[27md\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mpai\u001b[27md\"\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7mrefuse\u001b[27md\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mpai\u001b[27md\"\u001b[39m\n    at /work/sample/e2e/shop.spec.ts:9:20",
+                        "location": {
+                          "file": "/work/sample/e2e/shop.spec.ts",
+                          "column": 20,
+                          "line": 9
+                        },
+                        "snippet": "   7 | test.describe(\"checkout\", () => {\n   8 |   test(\"pays\", async () => {\n>  9 |     expect(\"paid\").toBe(\"refused\");\n     |                    ^\n  10 |   });\n  11 |   test.skip(\"refunds\", async () => {});\n  12 |   test(\"flaky one\", async ({}, info) => {"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/work/sample/e2e/shop.spec.ts",
+                            "column": 20,
+                            "line": 9
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7mrefuse\u001b[27md\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mpai\u001b[27md\"\u001b[39m\n\n   7 | test.describe(\"checkout\", () => {\n   8 |   test(\"pays\", async () => {\n>  9 |     expect(\"paid\").toBe(\"refused\");\n     |                    ^\n  10 |   });\n  11 |   test.skip(\"refunds\", async () => {});\n  12 |   test(\"flaky one\", async ({}, info) => {\n    at /work/sample/e2e/shop.spec.ts:9:20"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-28T15:35:59.291Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/work/sample/test-results/shop-checkout-pays-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/work/sample/e2e/shop.spec.ts",
+                        "column": 20,
+                        "line": 9
+                      }
+                    },
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 9,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7mrefuse\u001b[27md\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mpai\u001b[27md\"\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7mrefuse\u001b[27md\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mpai\u001b[27md\"\u001b[39m\n    at /work/sample/e2e/shop.spec.ts:9:20",
+                        "location": {
+                          "file": "/work/sample/e2e/shop.spec.ts",
+                          "column": 20,
+                          "line": 9
+                        },
+                        "snippet": "   7 | test.describe(\"checkout\", () => {\n   8 |   test(\"pays\", async () => {\n>  9 |     expect(\"paid\").toBe(\"refused\");\n     |                    ^\n  10 |   });\n  11 |   test.skip(\"refunds\", async () => {});\n  12 |   test(\"flaky one\", async ({}, info) => {"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/work/sample/e2e/shop.spec.ts",
+                            "column": 20,
+                            "line": 9
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7mrefuse\u001b[27md\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mpai\u001b[27md\"\u001b[39m\n\n   7 | test.describe(\"checkout\", () => {\n   8 |   test(\"pays\", async () => {\n>  9 |     expect(\"paid\").toBe(\"refused\");\n     |                    ^\n  10 |   });\n  11 |   test.skip(\"refunds\", async () => {});\n  12 |   test(\"flaky one\", async ({}, info) => {\n    at /work/sample/e2e/shop.spec.ts:9:20"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-11-28T15:35:59.702Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/work/sample/test-results/shop-checkout-pays-chromium-retry1/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/work/sample/e2e/shop.spec.ts",
+                        "column": 20,
+                        "line": 9
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "f3cfbb30272ae2b01352-c287ef74e2baa8b6b849",
+              "file": "shop.spec.ts",
+              "line": 8,
+              "column": 3
+            },
+            {
+              "title": "refunds",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "location": {
+                        "file": "/work/sample/e2e/shop.spec.ts",
+                        "line": 11,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-28T15:36:00.180Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "location": {
+                            "file": "/work/sample/e2e/shop.spec.ts",
+                            "line": 11,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "f3cfbb30272ae2b01352-ffbf08f8ec9b356c91ed",
+              "file": "shop.spec.ts",
+              "line": 11,
+              "column": 8
+            },
+            {
+              "title": "flaky one",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 7,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeGreaterThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: > \u001b[32m0\u001b[39m\nReceived:   \u001b[31m0\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeGreaterThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: > \u001b[32m0\u001b[39m\nReceived:   \u001b[31m0\u001b[39m\n    at /work/sample/e2e/shop.spec.ts:13:24",
+                        "location": {
+                          "file": "/work/sample/e2e/shop.spec.ts",
+                          "column": 24,
+                          "line": 13
+                        },
+                        "snippet": "  11 |   test.skip(\"refunds\", async () => {});\n  12 |   test(\"flaky one\", async ({}, info) => {\n> 13 |     expect(info.retry).toBeGreaterThan(0);\n     |                        ^\n  14 |   });\n  15 | });\n  16 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/work/sample/e2e/shop.spec.ts",
+                            "column": 24,
+                            "line": 13
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeGreaterThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: > \u001b[32m0\u001b[39m\nReceived:   \u001b[31m0\u001b[39m\n\n  11 |   test.skip(\"refunds\", async () => {});\n  12 |   test(\"flaky one\", async ({}, info) => {\n> 13 |     expect(info.retry).toBeGreaterThan(0);\n     |                        ^\n  14 |   });\n  15 | });\n  16 |\n    at /work/sample/e2e/shop.spec.ts:13:24"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-28T15:36:00.181Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/work/sample/test-results/shop-checkout-flaky-one-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/work/sample/e2e/shop.spec.ts",
+                        "column": 24,
+                        "line": 13
+                      }
+                    },
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-11-28T15:36:00.615Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "flaky"
+                }
+              ],
+              "id": "f3cfbb30272ae2b01352-69e70120a59824b71b68",
+              "file": "shop.spec.ts",
+              "line": 12,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-28T15:35:58.832Z",
+    "duration": 1845.5149999999999,
+    "expected": 1,
+    "skipped": 1,
+    "unexpected": 1,
+    "flaky": 1
+  }
+}

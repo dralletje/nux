@@ -1,5 +1,6 @@
 # The usage log: what was asked of nux, by whom, and how it went (written by
-# src/usage_log.rs; the TypeScript nux wrote the same format, without `runner`).
+# src/usage_log.rs; the TypeScript nux wrote the same format, without `runner`):
+# `nux/nux-log`. Not loaded in every call: `use nux/nux-log`, then `nux-log`, `nux-log mistakes`.
 
 # The calls made to nux, oldest first: one row per call, by every agent on this machine.
 #
@@ -41,7 +42,7 @@
       }
     }
 }
-export def nux-log [
+export def main [
   --since: duration = 1day # how far back to look
   --dir: path              # the log's directory (default: $env.NUX_LOG_DIR, else ~/.local/state/nux/log)
 ]: nothing -> table {
@@ -91,4 +92,52 @@ export def nux-log [
   | compact
   | where at >= $from
   | sort-by at
+}
+
+# The failed calls of a period, grouped by what went wrong: what nux's manual could warn
+# about. One row per kind: error, times, last (when it last happened), message (the latest
+# one's first line) and example (that call's code); most frequent first.
+#
+# `error` is the error's code (`nu::parser::unclosed_delimiter`), "external command" for an
+# external command that failed, else the command that raised it (`edit-file`,
+# `report eslint`, `JavaScript`), else "other". Calls of try-nu are left out: failing is what they are for.
+#
+# With --calls: one row per failed call instead, newest first: at, error, message, code, cwd.
+@example "the mistakes of the last week, most frequent first" { nux-log mistakes --since 7day | first 10 | select error times message }
+@example "the failed calls themselves, for one kind of error" { nux-log mistakes --calls | where error == "nu::parser::unclosed_delimiter" | get code }
+export def mistakes [
+  --since: duration = 1day # how far back to look
+  --dir: path              # the log's directory (as for nux-log)
+  --calls                  # the failed calls, not grouped
+]: nothing -> table {
+  let failed = (
+    main --since $since --dir $dir
+    | where kind == eval and outcome in [error external_failed]
+    | each {|call|
+        let text = ($call.text? | default "")
+        # The first line that says what went wrong, without `Error:` (sometimes twice) and
+        # the code, which is a column of its own.
+        let message = (
+          $text | lines | where $it !~ '^\s*(line \d+|in .*line \d+|Kept from this call|Get one back)' | get 0? | default ""
+          | str replace --regex '^(?:Error:\s*)+' '' | str replace --regex '\s*\(nu::[\w:]+\)\s*$' '' | str trim
+        )
+        let code = ($call.error_code? | default ($text | parse --regex '(?<code>nu::[\w:]+)' | get 0?.code?))
+        let error = if $call.outcome == "external_failed" or $code == "nu::shell::external_command" or $message =~ '^`\^.*` exited with code \d+' {
+          "external command"
+        } else if $code != null {
+          $code
+        } else {
+          $message | parse --regex '^(?<who>[\w-]+(?: [\w-]+)?):' | get 0?.who? | default "other"
+        }
+        {at: $call.at, error: $error, message: $message, code: ($call.code? | default ""), cwd: ($call.cwd? | default null)}
+      }
+  )
+  if $calls { return ($failed | sort-by at --reverse) }
+  $failed
+  | group-by error --to-table
+  | each {|group|
+      let latest = ($group.items | sort-by at | last)
+      {error: $group.error, times: ($group.items | length), last: $latest.at, message: $latest.message, example: $latest.code}
+    }
+  | sort-by times last --reverse
 }

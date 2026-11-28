@@ -26,7 +26,7 @@ building does not touch the nux you run.
 
 ```
 nux <<< '^cargo build --release'
-nux <<< '^cargo test --release | complete | from cargo-test | where status == fail'
+nux <<< 'use nux/report; ^cargo test --release | complete | report cargo-test | where status == fail'
 nux <<< '^install -m 755 target/release/nux ~/.local/bin/nux'
 ```
 

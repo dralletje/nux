@@ -25,6 +25,41 @@ use crate::{paths::nux_dir, rewrite::nu_raw_string};
 
 include!(concat!(env!("OUT_DIR"), "/prelude_files.rs"));
 
+/// Modules the others use, not meant for calls.
+const INTERNAL: &[&str] = &["prelude", "util", "runners"];
+
+/// The prelude's modules that a call loads only with `use nux/<name>` (`pnpm`, `report`): the
+/// top-level files that prelude.nu does not `export use`, and that are not internal. For
+/// `nux find`, which looks in them too, sorted by name.
+pub fn optional_modules() -> Vec<String> {
+    let from_disk = std::env::var_os("NUX_PRELUDE_DIR").filter(|d| !d.is_empty()).map(PathBuf::from);
+    let files: Vec<(String, Vec<u8>)> = match &from_disk {
+        Some(dir) => std::fs::read_dir(dir)
+            .map(|entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .filter_map(|e| Some((e.file_name().into_string().ok()?, std::fs::read(e.path()).ok()?)))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        None => MODULES.iter().map(|(name, contents)| (name.to_string(), contents.to_vec())).collect(),
+    };
+    let prelude = files.iter().find(|(name, _)| name == "prelude.nu").map(|(_, c)| String::from_utf8_lossy(c).into_owned()).unwrap_or_default();
+    let loaded: Vec<&str> = prelude
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("export use nux/"))
+        .map(|rest| rest.split_whitespace().next().unwrap_or(""))
+        .collect();
+    let mut found: Vec<String> = files
+        .iter()
+        .filter_map(|(name, _)| name.strip_suffix(".nu"))
+        .filter(|name| !name.contains('/') && !INTERNAL.contains(name) && !loaded.contains(name))
+        .map(str::to_string)
+        .collect();
+    found.sort();
+    found
+}
+
 /// Make the prelude's modules available and give the code that loads the prelude.
 ///
 /// With NUX_PRELUDE_DIR set (to work on the prelude itself without building nux), the modules

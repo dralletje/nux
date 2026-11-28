@@ -77,17 +77,6 @@ COMMANDS THAT GIVE TABLES   (examples for each: nux help <command>)
       git config user.name                  a setting, null when not set; no key: a table
   `git` is only these; anything else (`git commit`, `git push`) is an error: git
   itself is `^git commit -m "..."`. pnpm, docker and the rest work as in any shell.
-      ^pnpm typecheck | complete | from tsc
-                                            TypeScript errors: file, line, column, code,
-                                            message. Give it all of `complete`, not stdout.
-      ^node --test --test-reporter=tap | complete | from tap
-                                            test results: name, status, file, line, error.
-                                            Package script: with-env {NODE_OPTIONS:
-                                            "--test-reporter=tap"} { ^pnpm test
-                                            | complete } | from tap
-      ^cargo test | complete | from cargo-test
-                                            the same for from bun-test, from swift-test,
-                                            from node-26-test: nux find "test results"
       ports                                 what listens: port, pid, name, command, cwd
       wait-for url http://localhost:8888/   until it answers (--status [200]: only those);
                                             also wait-for port 5432, wait-for pid 123,
@@ -97,11 +86,27 @@ COMMANDS THAT GIVE TABLES   (examples for each: nux help <command>)
       edit-file <path> <old> <new>          replace text found exactly once (a table of
                                             old/new: several edits, all or nothing)
   With `use` first, then nux help <name>:
+      use nux/report                        what tools print, as tables; give it all of
+                                            `complete`, not stdout:
+      ^pnpm typecheck | complete | report tsc
+                                            TypeScript errors: file, line, column, code, ...
+      ^cargo test | complete | report cargo-test
+                                            test results: name, status, file, line, error
+      ^node --test --test-reporter=tap | complete | report tap
+                                            Package script: with-env {NODE_OPTIONS:
+                                            "--test-reporter=tap"} { ^pnpm test
+                                            | complete } | report tap
+                                            also report bun-test, swift-test, node-26-test,
+                                            junit (any JUnit XML), playwright, eslint
       use nux/cookie-jar                    http calls that keep cookies (a login)
       use nux/capped                        a command under a hard memory and time limit
       use nux/pnpm                          pnpm with tables: a script in every package,
                                             packages, outdated, why
       use nux/npm                           the registry: npm versions, npm info, npm files
+      use nux/workspaces                    a monorepo's packages; workspaces affected:
+                                            the ones a branch's change reaches
+      use nux/check-commits                 a check on each commit: a row per commit
+      use nux/nux-log                       nux's own log: nux-log, nux-log mistakes
 
 OTHER TOOLS ALREADY SPEAK JSON
       ^docker ps --format json | from json --objects        (one JSON object per line)
@@ -174,4 +179,4 @@ GOOD TO KNOW
   - `job spawn { ... }` lasts until the call ends; `job send 0` there, `job recv` here.
 
 MORE
-  Every call is recorded in {log_dir}; as a table: nux-log --since 1day
+  Every call is recorded in {log_dir}; as a table: use nux/nux-log; nux-log

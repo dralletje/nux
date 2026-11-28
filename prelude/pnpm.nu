@@ -23,12 +23,12 @@ use nux/util [command-output]
 # For test results, read each package's output with the parser for its runner.
 @search-terms "pnpm -r" "pnpm recursive" "run in every package" workspace monorepo
 @example "Which packages fail their tests" { pnpm run-recursive test | where status == failed | get package }
-@example "Test results of every package, from TAP" {
+@example "Test results of every package, from TAP (after use nux/report)" {
   with-env {NODE_OPTIONS: "--test-reporter=tap"} {
     pnpm run-recursive test
   }
   | each {|package|
-      $package.output | from tap | insert package $package.package
+      $package.output | report tap | insert package $package.package
     }
   | flatten
   | where status == fail
@@ -183,7 +183,7 @@ def ways [node: record, below: list<string>, full: record]: nothing -> list<reco
 # with the packages' lines mixed as they ran at the same time, and `<dir> <script>$ <cmd>`
 # for the command it runs. This takes those apart: `output` is what that package printed,
 # in order, without the prefix, as if it ran alone. So a parser can read it:
-# `| each {|package| $package.output | from tap | insert package $package.package } | flatten`.
+# `| each {|package| $package.output | report tap | insert package $package.package } | flatten`.
 #
 # `status` is done or failed when pnpm said so, else null (pnpm stops the other packages
 # when one fails: those have no end). Lines without a package prefix (pnpm's own: `Scope:`,

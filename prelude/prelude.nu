@@ -5,16 +5,13 @@
 # Modules by the name they are loaded with from the binary, `nux/<file name without .nu>`,
 # also from each other: a relative path (`git.nu`, `../other.nu`) is not found there.
 export use nux/git
-export use nux/typescript *
 export use nux/servers *
 export use nux/timeout *
-export use nux/test-format *
 export use nux/ast *
 export use nux/output *
-export use nux/usage *
 export use nux/edit-file
 # Not loaded here, only with `use` (listed in `nux help`): nux/capped, nux/cookie-jar,
-# nux/pnpm, nux/npm.
+# nux/pnpm, nux/npm, nux/report, nux/workspaces, nux/check-commits, nux/nux-log.
 
 # The folder the runners of py and js are written to (src/prelude.rs).
 use nux/runners RUNNERS

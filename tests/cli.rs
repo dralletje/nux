@@ -80,11 +80,12 @@ fn help_is_compact_and_keeps_what_agents_use() {
     for part in [
         "search", "--glob", "--context", "to grep", "complete", "^git", "glob ", "git log",
         "git status", "git diff", "git hunks", "git info", "git add", "git show-file", "kept",
-        "edit-file", "with-env", "from tsc", "from json", "to md", "group-by", "from tap",
-        "from cargo-test", "from bun-test", "ports", "wait-for url", "timeout", "| show",
+        "edit-file", "with-env", "report tsc", "from json", "to md", "group-by", "report tap",
+        "report cargo-test", "report bun-test", "ports", "wait-for url", "timeout", "| show",
         "check-exit", "try-nu", "nux help py", "nux help js", "cookie-jar", "capped",
         "nux/pnpm", "nux/npm", "into sqlite", "prelude.nu", "use home/", "use project/", "NUX_FORMAT",
-        "-r '", "nux find", "nux-log",
+        "-r '", "nux find", "nux-log", "junit (any JUnit XML)", "nux/workspaces",
+        "nux/check-commits", "nux/report", "nux/nux-log",
     ] {
         assert!(help.contains(part), "nux help lacks {part}");
     }
@@ -100,7 +101,7 @@ fn help_says_what_nux_does() {
         "list of texts",                  // [1 2 3] is NUON, not `3 items`
         "durations, sizes",
         "--stable 5sec",                  // --stable takes a duration
-        "| complete } | from tap",
+        "| complete } | report tap",
         "name, size, kept",               // the columns of `kept`
         "unless you pipe",                // externals get stdin when piped
         "\"hello $name\" stays as written",
@@ -327,7 +328,7 @@ fn the_prelude_comes_from_the_binary() {
     // The prelude's modules can be loaded by name.
     let run = nux("use nux/cookie-jar; scope commands | where name == 'cookie-jar new' | length");
     assert_eq!((run.status, run.stdout.as_str()), (0, "1\n"), "{}{}", run.stdout, run.stderr);
-    let run = nux("try-nu 'use nux/typescript;\"a.ts(1,2): error TS1: x\" | typescript from tsc | get code.0' | get value");
+    let run = nux("try-nu 'use nux/report;\"a.ts(1,2): error TS1: x\" | report tsc | get code.0' | get value");
     assert_eq!((run.status, run.stdout.as_str()), (0, "TS1\n"), "{}{}", run.stdout, run.stderr);
 }
 
@@ -476,9 +477,13 @@ fn search_expands_the_home_directory() {
 fn table_commands_give_every_column_in_every_row() {
     let repo = git_repo("columns");
     std::fs::write(repo.join("new.txt"), "new\n").unwrap();
-    let code = r##"^git add README.md
+    let code = r##"use nux/report
+^git add README.md
 let tsc = "a.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\nerror TS5083: Cannot read file 'tsconfig.json'.\n"
 let tap = "TAP version 13\nok 1 - first\nnot ok 2 - second\n  ---\n  error: boom\n  ...\n1..2\n"
+let junit = '<testsuites><testsuite name="a.test.ts"><testcase name="ok" classname="a.test.ts"/><testcase name="no"><failure message="boom"/></testcase><testcase name="later" time="1"><skipped/></testcase></testsuite></testsuites>'
+let eslint = '[{"filePath": "a.js", "messages": [{"ruleId": "semi", "severity": 1, "message": "x", "line": 1, "column": 2, "fix": {}}, {"fatal": true, "severity": 2, "message": "Parsing error"}]}]'
+let playwright = '{"suites": [{"title": "a.spec.ts", "file": "a.spec.ts", "specs": [{"title": "ok", "file": "a.spec.ts", "line": 1, "tests": [{"status": "expected", "expectedStatus": "passed", "projectName": "c", "results": [{"status": "passed", "duration": 3}]}]}, {"title": "no", "file": "a.spec.ts", "line": 2, "tests": [{"status": "unexpected", "results": []}]}]}]}'
 let tables = {
   "git status": (git status)
   "git diff": (git diff)
@@ -488,8 +493,11 @@ let tables = {
   "search -C 1": (search 'two' . -C 1)
   "search --files": (search 'o' . --files)
   "ports": (try { ports } catch { [] })
-  "from tsc": ($tsc | from tsc)
-  "from tap": ($tap | from tap)
+  "report tsc": ($tsc | report tsc)
+  "report tap": ($tap | report tap)
+  "report junit": ($junit | report junit)
+  "report eslint": ($eslint | report eslint)
+  "report playwright": ($playwright | report playwright)
 }
 $tables
 | transpose command rows
@@ -564,7 +572,7 @@ fn git_diff_paths_do_not_depend_on_git_config() {
     assert_eq!(run.stdout, "README.md\n", "{}{}", run.stdout, run.stderr);
 }
 
-/// `from tsc` on real tsc output (tests/fixtures/tsc5: TypeScript 5.9.3, tsc7: 7.0.2, the Go
+/// `report tsc` on real tsc output (tests/fixtures/tsc5: TypeScript 5.9.3, tsc7: 7.0.2, the Go
 /// rewrite): plain, as through `complete`; with --pretty (colors, code excerpts, related
 /// locations); an error about no file; and build mode. Plain output is the same in both
 /// versions; --pretty is not (where related locations go, the summary of a build), and both
@@ -579,7 +587,7 @@ fn from_tsc_reads_what_tsc_prints() {
 fn from_tsc_reads(version: &str) {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(version);
     let rows = |file: &str| {
-        let run = nux(&[], &format!("open --raw '{}' | from tsc | to json --raw", fixtures.join(file).display()));
+        let run = nux_using("report", &format!("open --raw '{}' | report tsc | to json --raw", fixtures.join(file).display()));
         assert_eq!(run.status, 0, "{version}/{file}: {}{}", run.stdout, run.stderr);
         serde_json::from_str::<serde_json::Value>(&run.stdout).unwrap()
     };
@@ -611,7 +619,7 @@ fn from_tsc_reads(version: &str) {
     assert_eq!(rows("build-pretty.txt"), build, "{version}: --pretty gives the same rows, without the summary");
 }
 
-/// `from cargo-test` reads what `cargo test` printed (fixtures: a crate with a passing, a
+/// `report cargo-test` reads what `cargo test` printed (fixtures: a crate with a passing, a
 /// failing, a panicking and an ignored test, and a second test binary; and one that does not
 /// compile, which must be an error, never an empty table).
 #[test]
@@ -623,7 +631,7 @@ fn from_cargo_test_reads_what_cargo_test_prints() {
             fixtures.display()
         )
     };
-    let run = nux(&[], &format!("{} | from cargo-test | to json --raw", record("failing")));
+    let run = nux_using("report", &format!("{} | report cargo-test | to json --raw", record("failing")));
     assert_eq!(run.status, 0, "{}{}", run.stdout, run.stderr);
     let rows: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
     let summary: Vec<String> = rows
@@ -644,13 +652,13 @@ fn from_cargo_test_reads_what_cargo_test_prints() {
     );
     assert_eq!(rows[2]["error"], "assertion `left == right` failed: one and two\n  left: 3\n right: 4");
     assert_eq!(rows[3]["error"], "first line\nsecond line");
-    let run = nux(&[], &format!("{} | from cargo-test", record("compile-error")));
+    let run = nux_using("report", &format!("{} | report cargo-test", record("compile-error")));
     assert_eq!(run.status, 1, "{}", run.stdout);
-    assert!(run.stdout.contains("from cargo-test: this is not what cargo test prints"), "{}", run.stdout);
+    assert!(run.stdout.contains("report cargo-test: this is not what cargo test prints"), "{}", run.stdout);
     assert!(run.stdout.contains("expected expression, found"), "{}", run.stdout);
 }
 
-/// `from bun-test` reads what `bun test` printed (fixtures from Bun 1.3: the full report;
+/// `report bun-test` reads what `bun test` printed (fixtures from Bun 1.3: the full report;
 /// the same run where Bun listed only failures, as it does with CLAUDECODE=1; and a run with
 /// a syntax error, which must be an error, never an empty table).
 #[test]
@@ -662,24 +670,149 @@ fn from_bun_test_reads_what_bun_test_prints() {
             fixtures.display()
         )
     };
-    let run = nux(&[], &format!("{} | from bun-test | each {{|r| $'($r.status) ($r.name) ($r.line)' }} | str join (char nl)", record("full")));
+    let run = nux_using("report", &format!("{} | report bun-test | each {{|r| $'($r.status) ($r.name) ($r.line)' }} | str join (char nl)", record("full")));
     assert_eq!(run.status, 0, "{}{}", run.stdout, run.stderr);
     assert_eq!(
         run.stdout,
         "pass strings \npass math > adds \nfail math > nested > multiplies wrong 9\nskip math > skipped one \ntodo math > not written yet \nfail throws 17\n"
     );
-    let run = nux(&[], &format!("{} | from bun-test | where status == fail | get error | to json --raw", record("full")));
+    let run = nux_using("report", &format!("{} | report bun-test | where status == fail | get error | to json --raw", record("full")));
     assert_eq!(run.stdout, "[\"expect(received).toBe(expected)\\n\\nExpected: 7\\nReceived: 6\",\"first line\\nsecond line\"]\n");
     // Only failures listed: those rows, and a note that passing ones are missing.
-    let run = nux(&[], &format!("{} | from bun-test | length", record("failing")));
+    let run = nux_using("report", &format!("{} | report bun-test | length", record("failing")));
     assert_eq!(run.stdout, "2\n");
     assert!(run.stderr.contains("2 of 2 passing tests are not in the table"), "{}", run.stderr);
-    let run = nux(&[], &format!("{} | from bun-test", record("broken")));
+    let run = nux_using("report", &format!("{} | report bun-test", record("broken")));
     assert_eq!(run.status, 1);
     assert!(run.stdout.contains("this is not a bun test report") && run.stdout.contains("Unexpected end of file"), "{}", run.stdout);
 }
 
-/// `from swift-test` reads what `swift test` printed, XCTest and swift-testing both (fixtures
+/// Code after `use nux/<module>`: a module a call loads only with `use`.
+fn nux_using(module: &str, code: &str) -> Run {
+    nux(&[], &format!("use nux/{module}\n{code}"))
+}
+
+/// `report junit` reads Bun's JUnit report, with every test also where Bun listed only failures
+/// on stderr (CLAUDECODE=1), as `report bun-test`'s note says. Fixtures from Bun 1.4.5 (its
+/// version line before the report), the same tests as above.
+#[test]
+fn from_junit_reads_bun_test_reports() {
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bun-test");
+    for name in ["junit-full", "junit-failing"] {
+        let record = format!(
+            "{{stdout: (open --raw '{0}/{name}.stdout.txt'), stderr: (open --raw '{0}/{name}.stderr.txt'), exit_code: 1}}",
+            fixtures.display()
+        );
+        let run = nux_using("report", &format!("{record} | report junit | each {{|r| $'($r.status) ($r.name) ($r.file):($r.line)' }} | str join (char nl)"));
+        assert_eq!(run.status, 0, "{name}: {}{}", run.stdout, run.stderr);
+        assert_eq!(
+            run.stdout,
+            "pass strings test/other.test.ts:3\npass math > adds test/math.test.ts:4\nfail math > nested > multiplies wrong test/math.test.ts:9\n\
+             skip math > skipped one test/math.test.ts:12\ntodo math > not written yet test/math.test.ts:13\nfail throws test/math.test.ts:17\n",
+            "{name}"
+        );
+        let run = nux_using("report", &format!("{record} | report junit | where status == fail | get error | to json --raw"));
+        assert_eq!(run.stdout, "[\"expect(received).toBe(expected)\\n\\nExpected: 7\\nReceived: 6\",\"first line\\nsecond line\"]\n", "{name}");
+    }
+    // `report bun-test` on the run where Bun listed only failures says how to get every test.
+    let record = format!(
+        "{{stdout: '', stderr: (open --raw '{0}/junit-failing.stderr.txt'), exit_code: 1}}",
+        fixtures.display()
+    );
+    let run = nux_using("report", &format!("{record} | report bun-test | length"));
+    assert!(run.stderr.contains("| report junit"), "{}", run.stderr);
+}
+
+/// The commands of modules a call loads only with `use` are found too: by `nux find`, with the
+/// `use` they need, and by `nux help`.
+#[test]
+fn find_and_help_know_the_modules_loaded_with_use() {
+    let found = nux(&["find", "junit"], "").stdout;
+    assert!(found.contains("report junit") && found.contains("[use nux/report]"), "{found}");
+    let found = nux(&["find", "outdated"], "").stdout;
+    assert!(found.contains("pnpm outdated") && found.contains("[use nux/pnpm]"), "{found}");
+    let help = nux(&["help", "report", "playwright"], "");
+    assert_eq!(help.status, 0, "{}", help.stdout);
+    assert!(help.stdout.contains("retries"), "{}", help.stdout);
+    let help = nux(&["help", "nux-log", "mistakes"], "");
+    assert_eq!(help.status, 0, "{}", help.stdout);
+}
+
+/// `report junit` reads Vitest's JUnit report (Vitest 4: the file as classname, suites in the
+/// name, the failure's text with a diff and a `❯` stack), as text or parsed, and fails on text
+/// that is no report.
+#[test]
+fn from_junit_reads_a_junit_report() {
+    let report = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/junit/vitest.xml");
+    let run = nux_using("report", &format!("open --raw '{}' | report junit | each {{|r| $'($r.status) ($r.name) ($r.file):($r.line)' }} | str join (char nl)", report.display()));
+    assert_eq!(run.status, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(
+        run.stdout,
+        "pass strings test/math.test.ts:\npass math > adds test/math.test.ts:\nfail math > nested > multiplies wrong test/math.test.ts:13\n\
+         skip math > skipped one test/math.test.ts:\nskip math > not written yet test/math.test.ts:\nfail throws test/math.test.ts:21\n"
+    );
+    let run = nux_using("report", &format!("open '{}' | report junit | where status == fail | get error | to json --raw", report.display()));
+    assert_eq!(
+        run.stdout,
+        "[\"expected 6 to be 7 // Object.is equality\\n\\n- Expected\\n+ Received\\n\\n- 7\\n+ 6\",\"first line\\nsecond line\"]\n"
+    );
+    // Lines before the report (a runner's own output), as from `complete`.
+    let run = nux_using("report", &format!("{{stdout: ('vitest v4' + (char nl) + (open --raw '{}')), stderr: '', exit_code: 1}} | report junit | length", report.display()));
+    assert_eq!(run.stdout, "6\n", "{}", run.stderr);
+    let run = nux_using("report", "{stdout: 'Error: no tests found', stderr: '', exit_code: 1} | report junit");
+    assert_eq!(run.status, 1);
+    assert!(run.stdout.contains("report junit: this is not a JUnit XML report") && run.stdout.contains("no tests found"), "{}", run.stdout);
+}
+
+/// `report playwright` reads Playwright's JSON report (Playwright 1.65: a failure on both runs, a
+/// skipped test, one that passed on its retry), with `project` and `retries`, and is an error
+/// for a run that found no tests.
+#[test]
+fn from_playwright_reads_the_json_report() {
+    let report = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/playwright/report.json");
+    let run = nux_using("report",
+        &format!(
+            "{{stdout: (open --raw '{}'), stderr: '', exit_code: 1}} | report playwright | each {{|r| $'($r.status) ($r.name) ($r.line) ($r.project) ($r.retries)' }} | str join (char nl)",
+            report.display()
+        ),
+    );
+    assert_eq!(run.status, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(
+        run.stdout,
+        "pass loads 3 chromium 0\nfail checkout > pays 9 chromium 1\nskip checkout > refunds 11 chromium 0\npass checkout > flaky one 12 chromium 1\n"
+    );
+    let run = nux_using("report", &format!("open '{}' | report playwright | where status == fail | get 0.error", report.display()));
+    assert_eq!(run.stdout, "expect(received).toBe(expected) // Object.is equality\n\nExpected: \"refused\"\nReceived: \"paid\"\n");
+    let run = nux_using("report", r#"{stdout: '{"config": {}, "suites": [], "errors": [{"message": "SyntaxError: Unexpected token"}]}', stderr: '', exit_code: 1} | report playwright"#);
+    assert_eq!(run.status, 1);
+    assert!(run.stdout.contains("no tests ran") && run.stdout.contains("SyntaxError"), "{}", run.stdout);
+}
+
+/// `report eslint` reads `eslint --format json` (ESLint 10): a row per problem, a file that did
+/// not parse as a row with rule null, `fixable`; and ESLint that could not run is an error.
+#[test]
+fn from_eslint_reads_the_json_format() {
+    let report = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/eslint/report.json");
+    let run = nux_using("report",
+        &format!(
+            "{{stdout: (open --raw '{}'), stderr: '', exit_code: 1}} | report eslint | each {{|r| $'($r.file | path basename):($r.line):($r.column) ($r.severity) ($r.rule) ($r.fixable)' }} | str join (char nl)",
+            report.display()
+        ),
+    );
+    assert_eq!(run.status, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(
+        run.stdout,
+        "a.js:1:7 error no-unused-vars false\na.js:2:1 error no-undef false\na.js:2:1 warning no-console false\na.js:2:13 error no-undef false\n\
+         b.js:1:5 error prefer-const true\nc.js:1:24 error  false\n"
+    );
+    let run = nux_using("report", "{stdout: '[]', stderr: '', exit_code: 0} | report eslint | length");
+    assert_eq!(run.stdout, "0\n");
+    let run = nux_using("report", "{stdout: '', stderr: \"Oops! Something went wrong! :(\\nESLint couldn't find a config\", exit_code: 2} | report eslint");
+    assert_eq!(run.status, 1);
+    assert!(run.stdout.contains("report eslint: this is not ESLint's JSON output") && run.stdout.contains("couldn't find a config"), "{}", run.stdout);
+}
+
+/// `report swift-test` reads what `swift test` printed, XCTest and swift-testing both (fixtures
 /// from Swift 6.4 on Linux; a build that failed must be an error, never an empty table).
 #[test]
 fn from_swift_test_reads_what_swift_test_prints() {
@@ -690,40 +823,40 @@ fn from_swift_test_reads_what_swift_test_prints() {
             fixtures.display()
         )
     };
-    let run = nux(&[], &format!("{} | from swift-test | each {{|r| $'($r.status) ($r.name) ($r.line)' }} | str join (char nl)", record("failing")));
+    let run = nux_using("report", &format!("{} | report swift-test | each {{|r| $'($r.status) ($r.name) ($r.line)' }} | str join (char nl)", record("failing")));
     assert_eq!(run.status, 0, "{}{}", run.stdout, run.stderr);
     assert_eq!(
         run.stdout,
         "pass MathTests > testAdds \nfail MathTests > testAddsWrong 6\nskip MathTests > testSkipped \nskip later() \npass joins() \nfail topLevel() 10\nfail joinsWrong() 6\n"
     );
-    let run = nux(&[], &format!("{} | from swift-test | where status == fail | get error | to json --raw", record("failing")));
+    let run = nux_using("report", &format!("{} | report swift-test | where status == fail | get error | to json --raw", record("failing")));
     assert_eq!(
         run.stdout,
         "[\"XCTAssertEqual failed: (\\\"3\\\") is not equal to (\\\"4\\\") - one and two\",\"Caught error: first line\\nsecond line\",\"Expectation failed: \\\"a\\\" + \\\"b\\\" == \\\"ba\\\"\\n↳ order matters\\n↳ \\\"a\\\" + \\\"b\\\" == \\\"ba\\\" → false\\n↳   \\\"a\\\" + \\\"b\\\" → \\\"ab\\\"\"]\n"
     );
-    let run = nux(&[], &format!("{} | from swift-test", record("compile-error")));
+    let run = nux_using("report", &format!("{} | report swift-test", record("compile-error")));
     assert_eq!(run.status, 1);
     assert!(run.stdout.contains("this is not what swift test prints") && run.stdout.contains("Build failed"), "{}", run.stdout);
 }
 
-/// `from tsc` takes the record of `complete`, reads both streams, and fails when the command
+/// `report tsc` takes the record of `complete`, reads both streams, and fails when the command
 /// failed without a diagnostic: `[]` must mean "no errors", never "tsc did not run". From
 /// `pnpm -r`, the package folder before each line becomes part of the file.
 #[test]
 fn from_tsc_takes_complete_and_never_hides_a_failure() {
     let plain = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tsc5/plain.txt");
     let plain = format!("(open --raw '{}')", plain.display());
-    let run = nux(&[], &format!("{{stdout: '', stderr: {plain}, exit_code: 2}} | from tsc | length"));
+    let run = nux_using("report", &format!("{{stdout: '', stderr: {plain}, exit_code: 2}} | report tsc | length"));
     assert_eq!(run.stdout, "3\n", "diagnostics on stderr: {}", run.stdout);
-    let run = nux(&[], "{stdout: '', stderr: '', exit_code: 0} | from tsc");
+    let run = nux_using("report", "{stdout: '', stderr: '', exit_code: 0} | report tsc");
     assert_eq!(run.stdout, "[]\n");
-    let run = nux(&[], "{stdout: '', stderr: 'ERR_PNPM_NO_SCRIPT Missing script: typecheck', exit_code: 1} | from tsc");
+    let run = nux_using("report", "{stdout: '', stderr: 'ERR_PNPM_NO_SCRIPT Missing script: typecheck', exit_code: 1} | report tsc");
     assert_eq!(run.status, 1, "{}", run.stdout);
-    assert!(run.stdout.contains("from tsc: this is not what tsc prints"), "{}", run.stdout);
+    assert!(run.stdout.contains("report tsc: this is not what tsc prints"), "{}", run.stdout);
     assert!(run.stdout.contains("Missing script: typecheck"), "{}", run.stdout);
-    let run = nux(
-        &[],
-        &format!("{plain} | lines | each {{|l| $'packages/engine typecheck: ($l)' }} | str join (char nl) | from tsc | each {{|r| $'($r.file):($r.line)' }} | str join ' '"),
+    let run = nux_using(
+        "report",
+        &format!("{plain} | lines | each {{|l| $'packages/engine typecheck: ($l)' }} | str join (char nl) | report tsc | each {{|r| $'($r.file):($r.line)' }} | str join ' '"),
     );
     assert_eq!(run.stdout, "packages/engine/a.ts:1 packages/engine/a.ts:3 packages/engine/a.ts:6\n", "{}", run.stdout);
 }
@@ -938,10 +1071,11 @@ fn pnpm_by_package_takes_recursive_output_apart() {
         warning x: y\n";
     let code = format!(
         "use nux/pnpm\n\
+         use nux/report\n\
          let run = {{stdout: {}, stderr: '', exit_code: 1}}\n\
          $run | pnpm by-package | select package status\n\
-         $run | pnpm by-package | each {{|p| $p.output | from tap | insert package $p.package }} | flatten | select package status error\n\
-         try {{ $run | from tap }} catch {{|e| $e.rendered | str contains 'pnpm by-package' }}",
+         $run | pnpm by-package | each {{|p| $p.output | report tap | insert package $p.package }} | flatten | select package status error\n\
+         try {{ $run | report tap }} catch {{|e| $e.rendered | str contains 'pnpm by-package' }}",
         serde_json::to_string(output).unwrap()
     );
     let run = nux(&[], &code);
@@ -1701,11 +1835,120 @@ fn nux_log_reads_the_log_back() {
         ),
     )
     .unwrap();
-    let run = nux_with(&["-r", "read back"], "nux-log --since 2day | select runner kind outcome reason", &[("NUX_LOG_DIR", dir.as_path())]);
+    let run = nux_with(&["-r", "read back"], "use nux/nux-log\nnux-log --since 2day | select runner kind outcome reason", &[("NUX_LOG_DIR", dir.as_path())]);
     assert_eq!(run.status, 0, "{}{}", run.stdout, run.stderr);
     // The TypeScript line (no runner), and this call itself (still running while it reads).
     assert!(run.stdout.contains("[nux-ts,eval,ok,null]"), "{}", run.stdout);
     assert!(run.stdout.contains(&format!("[\"nux-rs {}\",eval,unfinished,\"read back\"]", env!("CARGO_PKG_VERSION"))), "{}", run.stdout);
+}
+
+/// `nux-log mistakes` groups the failed calls by what went wrong: the error's code, "external
+/// command", or the command that raised an error without a code.
+#[test]
+fn nux_log_mistakes_groups_failed_calls() {
+    let dir = scratch().join(format!("log-mistakes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let env = [("NUX_LOG_DIR", dir.as_path())];
+    for code in ["[1 2", "[3 4", "^false", "error make {msg: 'edit-file: edit 1 not found'}", "1"] {
+        nux_with(&[], code, &env);
+    }
+    let run = nux_with(&[], "use nux/nux-log\nnux-log mistakes | select error times example", &env);
+    assert_eq!(run.status, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(
+        run.stdout,
+        "[[error,times,example];[\"nu::parser::unclosed_delimiter\",2,\"[3 4\"],[edit-file,1,\"error make {msg: 'edit-file: edit 1 not found'}\"],[\"external command\",1,^false]]\n"
+    );
+    let run = nux_with(&[], "use nux/nux-log\nnux-log mistakes --calls | length", &env);
+    assert_eq!(run.stdout, "4\n");
+}
+
+/// `use nux/workspaces`: a monorepo's packages from package.json's `workspaces` (with a
+/// folder left out by `!`), and what a branch's change reaches through the packages that use
+/// the changed one.
+#[test]
+fn workspaces_lists_packages_and_what_a_change_reaches() {
+    let dir = scratch().join(format!("workspaces-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"])
+            .args(args)
+            .current_dir(&dir)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    };
+    for (file, text) in [
+        ("package.json", r#"{"name": "root", "private": true, "workspaces": ["packages/*", "apps/*", "!packages/old"]}"#),
+        ("packages/core/package.json", r#"{"name": "@a/core", "types": "dist/index.d.ts", "scripts": {"build": "tsc"}}"#),
+        ("packages/ui/package.json", r#"{"name": "@a/ui", "exports": {".": {"import": {"types": "./src/index.ts"}}}, "dependencies": {"@a/core": "workspace:*"}}"#),
+        ("packages/old/package.json", r#"{"name": "@a/old"}"#),
+        ("apps/web/package.json", r#"{"name": "web", "devDependencies": {"@a/ui": "*", "react": "19"}, "scripts": {"test": "x"}}"#),
+        ("apps/docs/package.json", r#"{"name": "docs"}"#),
+        ("node_modules/x/package.json", r#"{"name": "x"}"#),
+    ] {
+        std::fs::create_dir_all(dir.join(file).parent().unwrap()).unwrap();
+        std::fs::write(dir.join(file), text).unwrap();
+    }
+    git(&["init", "-q"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "first"]);
+    git(&["checkout", "-q", "-b", "feature"]);
+    std::fs::write(dir.join("packages/core/new.ts"), "x\n").unwrap();
+    let run = nux_in(&dir, "use nux/workspaces\nworkspaces | select name uses built_types");
+    assert_eq!(
+        run.stdout,
+        "[[name,uses,built_types];[docs,[],false],[web,[@a/ui],false],[@a/core,[],true],[@a/ui,[@a/core],false]]\n",
+        "{}",
+        run.stderr
+    );
+    let run = nux_in(&dir.join("apps/docs"), "use nux/workspaces\nworkspaces affected | select name why files build_first");
+    assert_eq!(
+        run.stdout,
+        "[[name,why,files,build_first];[@a/core,changed,1,true],[@a/ui,\"uses @a/core\",0,false],[web,\"uses @a/ui\",0,false]]\n",
+        "{}",
+        run.stderr
+    );
+}
+
+/// `use nux/check-commits`: a row per commit with what the check gave (an error as a column),
+/// back on the branch afterwards, also when a checkout fails; and no start with changes.
+#[test]
+fn check_commits_runs_a_check_on_each_commit() {
+    let repo = git_repo("check-commits");
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .current_dir(&repo)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    };
+    let run = nux_in(&repo, "use nux/check-commits\ncheck-commits HEAD~1.. { 1 }");
+    assert_eq!(run.status, 1);
+    assert!(run.stdout.contains("the working tree has changes"), "{}", run.stdout);
+    git(&["checkout", "-q", "--", "."]);
+    let code = "use nux/check-commits\n\
+                check-commits HEAD { if (open --raw README.md | lines | length) == 2 { error make {msg: 'two lines'} } else { {lines: 1} } }\n\
+                | select subject lines error";
+    let run = nux_in(&repo, code);
+    assert_eq!(run.status, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(run.stdout, "[[subject,lines,error];[first,1,null],[second,null,\"two lines\"]]\n");
+    assert_eq!(nux_in(&repo, "git info | get branch").stdout, "main\n");
+    // A checkout that fails (an untracked file in the way of one the commit has): back on the
+    // branch, and an error.
+    git(&["rm", "-q", "old.txt"]);
+    git(&["commit", "-q", "-m", "third"]);
+    std::fs::write(repo.join("old.txt"), "in the way\n").unwrap();
+    let run = nux_in(&repo, "use nux/check-commits\ntry { check-commits HEAD~2.. { 1 } } catch {|e| $e.msg }");
+    assert_eq!(run.stdout, "check-commits: stopped, and went back to main\n", "{}", run.stderr);
+    assert_eq!(nux_in(&repo, "git info | get branch").stdout, "main\n");
 }
 
 

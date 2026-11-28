@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="6" failures="2" errors="0" time="0.009983568">
+    <testsuite name="test/math.test.ts" tests="6" failures="2" errors="0" skipped="2" time="0.009983568">
+        <testcase classname="test/math.test.ts" name="strings" time="0.001804993">
+        </testcase>
+        <testcase classname="test/math.test.ts" name="math &gt; adds" time="0.000231003">
+        </testcase>
+        <testcase classname="test/math.test.ts" name="math &gt; nested &gt; multiplies wrong" time="0.005570517">
+            <failure message="expected 6 to be 7 // Object.is equality" type="AssertionError">
+AssertionError: expected 6 to be 7 // Object.is equality
+
+- Expected
++ Received
+
+- 7
++ 6
+
+ ❯ test/math.test.ts:13:21
+            </failure>
+        </testcase>
+        <testcase classname="test/math.test.ts" name="math &gt; skipped one" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="test/math.test.ts" name="math &gt; not written yet" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="test/math.test.ts" name="throws" time="0.000663848">
+            <failure message="first line
+second line" type="Error">
+Error: first line
+second line
+ ❯ test/math.test.ts:21:9
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>
