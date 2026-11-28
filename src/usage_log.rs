@@ -96,6 +96,8 @@ pub fn start(start: Start) {
         "code": start.code,
         "reason": start.reason,
         "conversation": std::env::var("CLAUDE_CODE_SESSION_ID").ok(),
+        // How the code came: `mcp` from `nux mcp`; null from the command line.
+        "via": std::env::var(crate::mcp::VIA_ENV).ok().filter(|via| !via.is_empty()),
         "pid": std::process::id(),
         // Which nux wrote this: the TypeScript one has no such field.
         "runner": concat!("nux-rs ", env!("CARGO_PKG_VERSION")),

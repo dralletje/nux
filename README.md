@@ -168,6 +168,32 @@ only), next to what is there:
 The hook reads only the command, so it is no sandbox: inside nux, `^rm -rf` runs as it
 would in bash. It makes agents use nux, not behave.
 
+## As an MCP server: `nux mcp`
+
+`nux mcp` serves nux over MCP (stdio), so code reaches it as a JSON string: no heredoc, and
+nothing for a shell to quote or escape. Two tools:
+
+- `nux`: `code` (the Nushell code, as it is), `reason` (why, in a few words) and `cwd`
+  (where to run, relative to the project; by default the project, `CLAUDE_PROJECT_DIR`, else
+  where the server was started).
+- `nux_help`: the manual, written for the tools instead of the command line; with
+  `command`, one command's help (`nux help <command>`); with `find`, `nux find <word>`.
+
+There are no sessions here either: every call runs nux as a child, with the code on its
+stdin, as `nux -r <reason> <<'NU'` would, so a call is exactly a command-line call. Its
+stdout and stderr come back interleaved, as one text; a call that fails is an error result.
+Several calls can run at once; a cancelled call is ended as a stopped `nux` is, with what it
+started. The usage log has `via: mcp` for these calls.
+
+For Claude Code:
+
+```
+claude mcp add --scope user nux -- nux mcp
+```
+
+Bash stays for what nux does not do (a dev server in the background). With the hook above,
+Bash can only run nux; tell agents to use the `nux` tool rather than Bash.
+
 ## Working on it
 
 Work on `development`; `main` is for releases (see AGENTS.md).

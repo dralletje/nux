@@ -7,6 +7,7 @@ mod children;
 mod commands;
 mod engine;
 mod format;
+mod mcp;
 mod paths;
 mod prelude;
 mod readable;
@@ -26,9 +27,10 @@ use engine::{Nu, Reply};
 use usage_log::Outcome;
 
 fn help_text() -> String {
-    include_str!("help.txt")
+    let text = include_str!("help.txt")
         .replace("{log_dir}", &paths::usage_log_dir().to_string_lossy())
-        .replace("{kept_dir}", &commands::kept::dir().to_string_lossy())
+        .replace("{kept_dir}", &commands::kept::dir().to_string_lossy());
+    if mcp::via_mcp() { mcp::help_text(&text) } else { text }
 }
 
 /// Set when nux is being stopped: the signal decides how the call ends, not the code, which
@@ -100,8 +102,13 @@ fn record_signals(interrupt: Arc<AtomicBool>) {
 fn main() {
     // First, while nux has one thread (it removes environment variables).
     let try_nu_child = commands::try_nu::take_child_settings();
-    capture::start();
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    // An MCP server: stdout is the protocol, so none of a call's capturing. Its calls are
+    // children, nux as on the command line.
+    if try_nu_child.is_none() && argv.first().is_some_and(|word| word == "mcp") {
+        mcp::serve(&argv[1..]);
+    }
+    capture::start();
     let cwd = std::env::current_dir().unwrap_or_else(|_| "/".into());
     let cwd_text = cwd.to_string_lossy().into_owned();
 

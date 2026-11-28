@@ -10,6 +10,15 @@
   updates). Merge `development` into it; do not commit on `main` itself.
 - Not sure whether to release? Then do not push to `main`; ask.
 
+## Experiments and evals
+
+- `eval/`: benchmarks that measure agents using nux (`nux-vs-bash`, `output-format`).
+  Rerun them as nux changes.
+- `experiments/`: one-off questions about nux, answered once (does `nux mcp` work in Claude
+  Code, can it own a browser). One folder per experiment, `YYYY-MM-DD-short-topic`, with a
+  README in five sections: Question, Setup, Method, Results, Conclusions. Commit it with the
+  code it tested.
+
 ## Building and testing
 
 Through nux, like every other command: the installed `~/.local/bin/nux` is a copy, so

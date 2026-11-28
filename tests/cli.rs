@@ -26,6 +26,8 @@ fn nux_with(args: &[&str], code: &str, env: &[(&str, &std::path::Path)]) -> Run 
     let dir = scratch();
     let mut child = Command::new(env!("CARGO_BIN_EXE_nux"))
         .args(args)
+        // Tests run from a call of `nux mcp` would otherwise be calls of that server.
+        .env_remove("NUX_VIA")
         .env("NUX_LOG_DIR", dir.join("log"))
         .env("NUX_DIR", dir.join("nux"))
         // Values as NUON: exact and typed, to compare. The readable form, nux's default, has
@@ -1906,4 +1908,165 @@ fn git_log_follows_a_file_past_a_rename() {
     let run = nux(&[], &format!("{at}git log --follow sub/b.txt README.md"));
     assert_eq!(run.status, 1);
     assert!(run.stdout.contains("--follow takes one file"), "{}", run.stdout);
+}
+
+
+/// `nux mcp` as Claude Code runs it: JSON-RPC on stdin and stdout, one message per line.
+struct Mcp {
+    child: std::process::Child,
+    stdin: std::process::ChildStdin,
+    lines: std::sync::mpsc::Receiver<String>,
+}
+
+impl Mcp {
+    fn start() -> (Mcp, PathBuf) {
+        let dir = scratch().join(format!("mcp-{}", uuid_ish()));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_nux"))
+            .arg("mcp")
+            .env_remove("NUX_VIA")
+                .env("NUX_LOG_DIR", dir.join("log"))
+            .env("NUX_DIR", dir.join("nux"))
+            .env("NUX_CONFIG_DIR", dir.join("config"))
+            .env("CLAUDE_PROJECT_DIR", &dir)
+            .current_dir("/")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap();
+        let stdin = child.stdin.take().unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let (send, lines) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            use std::io::BufRead;
+            for line in std::io::BufReader::new(stdout).lines() {
+                let Ok(line) = line else { break };
+                if send.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        let mut mcp = Mcp { child, stdin, lines };
+        let init = mcp.request(1, "initialize", serde_json::json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}));
+        assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
+        assert!(init["result"]["instructions"].as_str().unwrap().contains("nux_help"));
+        mcp.send(serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+        (mcp, dir)
+    }
+
+    fn send(&mut self, message: serde_json::Value) {
+        let stdin = &mut self.stdin;
+        writeln!(stdin, "{message}").unwrap();
+        stdin.flush().unwrap();
+    }
+
+    fn next(&self) -> serde_json::Value {
+        let line = self.lines.recv_timeout(std::time::Duration::from_secs(60)).expect("no reply from nux mcp");
+        serde_json::from_str(&line).unwrap_or_else(|e| panic!("not JSON ({e}): {line}"))
+    }
+
+    fn request(&mut self, id: i64, method: &str, params: serde_json::Value) -> serde_json::Value {
+        self.send(serde_json::json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
+        let reply = self.next();
+        assert_eq!(reply["id"], id, "{reply}");
+        reply
+    }
+
+    /// A tool call: its text, and whether it is an error.
+    fn call(&mut self, id: i64, tool: &str, arguments: serde_json::Value) -> (String, bool) {
+        let reply = self.request(id, "tools/call", serde_json::json!({"name": tool, "arguments": arguments}));
+        let result = &reply["result"];
+        (result["content"][0]["text"].as_str().unwrap().to_string(), result["isError"].as_bool().unwrap())
+    }
+}
+
+impl Drop for Mcp {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn uuid_ish() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+}
+
+#[test]
+fn mcp_lists_its_tools() {
+    let (mut mcp, _) = Mcp::start();
+    let reply = mcp.request(2, "tools/list", serde_json::json!({}));
+    let names: Vec<&str> = reply["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["nux", "nux_help"]);
+    assert_eq!(mcp.request(3, "ping", serde_json::json!({}))["result"], serde_json::json!({}));
+    assert_eq!(mcp.request(4, "nope", serde_json::json!({}))["error"]["code"], -32601);
+}
+
+/// The point of `nux mcp`: code as it is, quotes, `$` and backslashes, nothing escaped.
+#[test]
+fn mcp_runs_code_as_it_is() {
+    let (mut mcp, dir) = Mcp::start();
+    let code = "let it = \"it's \\\"quoted\\\"\"\nlet raw = 'a $HOME and a \\ stay'\n[$it $raw] | str join ' | '";
+    let (text, failed) = mcp.call(10, "nux", serde_json::json!({"code": code, "reason": "quotes"}));
+    assert!(!failed, "{text}");
+    assert_eq!(text.trim_end(), "it's \"quoted\" | a $HOME and a \\ stay");
+    // In the project's directory, or in `cwd` relative to it.
+    let (text, _) = mcp.call(11, "nux", serde_json::json!({"code": "pwd"}));
+    assert_eq!(text.trim_end(), dir.to_string_lossy());
+    let (text, _) = mcp.call(12, "nux", serde_json::json!({"code": "pwd", "cwd": "sub"}));
+    assert_eq!(text.trim_end(), dir.join("sub").to_string_lossy());
+    let (text, failed) = mcp.call(13, "nux", serde_json::json!({"code": "pwd", "cwd": "nowhere"}));
+    assert!(failed && text.contains("no such directory"), "{text}");
+    // Every call is fresh.
+    mcp.call(14, "nux", serde_json::json!({"code": "$env.FOO = 'x'"}));
+    let (text, _) = mcp.call(15, "nux", serde_json::json!({"code": "$env.FOO? | default 'unset'"}));
+    assert_eq!(text.trim_end(), "unset");
+    // The usage log says the calls came through MCP.
+    let log = std::fs::read_dir(dir.join("log")).unwrap().next().unwrap().unwrap().path();
+    let log = std::fs::read_to_string(log).unwrap();
+    assert!(log.contains(r#""via":"mcp""#) && log.contains(r#""reason":"quotes""#), "{log}");
+}
+
+#[test]
+fn mcp_a_failing_command_is_an_error_with_its_output() {
+    let (mut mcp, _) = Mcp::start();
+    let (text, failed) = mcp.call(20, "nux", serde_json::json!({"code": "print 'before'\n^sh -c 'echo out; echo err >&2; exit 3'"}));
+    assert!(failed);
+    for part in ["before", "out", "err", "code 3"] {
+        assert!(text.contains(part), "{part} missing from: {text}");
+    }
+    let (text, failed) = mcp.call(21, "nux", serde_json::json!({"code": "ls | where"}));
+    assert!(failed && text.contains("missing condition"), "{text}");
+    assert_eq!(mcp.request(22, "tools/call", serde_json::json!({"name": "nux", "arguments": {}}))["error"]["code"], -32602);
+}
+
+#[test]
+fn mcp_help_is_the_manual_for_the_tools() {
+    let (mut mcp, _) = Mcp::start();
+    let (text, failed) = mcp.call(30, "nux_help", serde_json::json!({}));
+    assert!(!failed);
+    assert!(text.contains("The `nux` tool runs `code` as it is") && text.contains("FROM BASH"), "{text}");
+    assert!(!text.contains("<<'NU'"));
+    let (text, _) = mcp.call(31, "nux_help", serde_json::json!({"command": "str replace"}));
+    assert!(text.contains("--regex"), "{text}");
+    let (text, _) = mcp.call(32, "nux_help", serde_json::json!({"find": "wait-for"}));
+    assert!(text.contains("wait-for"), "{text}");
+}
+
+/// A cancelled call ends, with what it started, and gets no reply.
+#[test]
+fn mcp_cancelling_a_call_ends_it() {
+    let (mut mcp, _) = Mcp::start();
+    let started = std::time::Instant::now();
+    mcp.send(serde_json::json!({"jsonrpc": "2.0", "id": 40, "method": "tools/call", "params": {"name": "nux", "arguments": {"code": "^sleep 120"}}}));
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    mcp.send(serde_json::json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 40}}));
+    // Another call meanwhile gets its reply, and the cancelled one none.
+    let (text, _) = mcp.call(41, "nux", serde_json::json!({"code": "1 + 1"}));
+    assert_eq!(text.trim_end(), "2");
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    assert!(mcp.lines.try_recv().is_err(), "the cancelled call got a reply");
+    assert!(started.elapsed() < std::time::Duration::from_secs(30));
+    let sleeping = Command::new("pgrep").args(["-f", "^sleep 120$"]).output().unwrap();
+    assert!(sleeping.stdout.is_empty(), "the cancelled call's sleep still runs");
 }
