@@ -17,13 +17,15 @@ NU
 
 ```
 ── line 1: open Cargo.toml | get package.version
-0.4.0
+0.5.0
 ── line 2: ls src | where size > 10kb | select name size
 | name | size |
 |---|---|
-| src/engine.rs | 24.17kB |
+| src/engine.rs | 25kB |
 | src/format.rs | 11.893kB |
-| src/help.txt | 11.706kB |
+| src/help.txt | 12.124kB |
+| src/mcp.rs | 18.254kB |
+| src/prelude.rs | 10.693kB |
 | src/readable.rs | 15.499kB |
 | src/rewrite.rs | 12.499kB |
 ```
